@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Iseller.Pos.Core.Modelos;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Data.SQLite;
 
 namespace Iseller.Pos.Core.Datos
@@ -44,9 +46,9 @@ namespace Iseller.Pos.Core.Datos
                         cmd.Transaction = tx;
                         cmd.CommandText =
                             "INSERT INTO productos (id, nombre, nombre_busqueda, codigo_barras, origen, precio_compra, " +
-                            "cantidad_unidades, porcentaje, mayor, es_combo, activo, foto, actualizado_en) " +
+                            "cantidad_unidades, porcentaje, mayor, es_combo, activo, foto, actualizado_en, tasas_json) " +
                             "VALUES (@id, @nombre, @busqueda, @codigo, @origen, @compra, @unidades, @porcentaje, @mayor, " +
-                            "@combo, 1, @foto, @fecha)";
+                            "@combo, 1, @foto, @fecha, @tasas)";
                         cmd.Parameters.AddWithValue("@id", p.Id);
                         cmd.Parameters.AddWithValue("@nombre", p.Nombre ?? "");
                         cmd.Parameters.AddWithValue("@busqueda", Normalizar(p.Nombre));
@@ -59,6 +61,8 @@ namespace Iseller.Pos.Core.Datos
                         cmd.Parameters.AddWithValue("@combo", p.EsCombo);
                         cmd.Parameters.AddWithValue("@foto", (object)p.Foto ?? DBNull.Value);
                         cmd.Parameters.AddWithValue("@fecha", servidorEn.ToString("o"));
+                        cmd.Parameters.AddWithValue("@tasas",
+                            p.Tasas == null || p.Tasas.Count == 0 ? (object)DBNull.Value : JsonConvert.SerializeObject(p.Tasas));
                         cmd.ExecuteNonQuery();
                     }
 
@@ -237,7 +241,7 @@ namespace Iseller.Pos.Core.Datos
         {
             return ConsultarProductos(
                 "SELECT p.id, p.nombre, p.codigo_barras, p.origen, p.precio_compra, p.cantidad_unidades, " +
-                "p.porcentaje, p.mayor, p.es_combo, p.foto, COALESCE(s.cantidad, 0) " +
+                "p.porcentaje, p.mayor, p.es_combo, p.foto, COALESCE(s.cantidad, 0), p.tasas_json " +
                 "FROM productos p LEFT JOIN stock s ON s.producto_id = p.id " +
                 "WHERE p.id IN (SELECT producto_id FROM stock WHERE sucursal_id = (SELECT valor FROM meta WHERE clave = 'sucursal_id'))" +
                 (incluirMayor ? "" : SoloNoMayor),
@@ -285,7 +289,7 @@ namespace Iseller.Pos.Core.Datos
 
             string columnas =
                 "SELECT p.id, p.nombre, p.codigo_barras, p.origen, p.precio_compra, p.cantidad_unidades, " +
-                "p.porcentaje, p.mayor, p.es_combo, p.foto, COALESCE(s.cantidad, 0) " +
+                "p.porcentaje, p.mayor, p.es_combo, p.foto, COALESCE(s.cantidad, 0), p.tasas_json " +
                 "FROM productos p LEFT JOIN stock s ON s.producto_id = p.id ";
 
             if (pareceCodigo)
@@ -327,7 +331,7 @@ namespace Iseller.Pos.Core.Datos
             }
             var lista = ConsultarProductos(
                 "SELECT p.id, p.nombre, p.codigo_barras, p.origen, p.precio_compra, p.cantidad_unidades, " +
-                "p.porcentaje, p.mayor, p.es_combo, p.foto, COALESCE(s.cantidad, 0) " +
+                "p.porcentaje, p.mayor, p.es_combo, p.foto, COALESCE(s.cantidad, 0), p.tasas_json " +
                 "FROM productos p LEFT JOIN stock s ON s.producto_id = p.id " +
                 "WHERE p.codigo_barras = @codigo" + Filtro(filtro) + " LIMIT 1",
                 cmd => cmd.Parameters.AddWithValue("@codigo", limpio));
@@ -417,6 +421,7 @@ namespace Iseller.Pos.Core.Datos
                                 EsCombo = lector.GetInt32(8),
                                 Foto = lector.IsDBNull(9) ? "" : lector.GetString(9),
                                 Stock = lector.GetDouble(10),
+                                Tasas = LeerTasas(lector.IsDBNull(11) ? null : lector.GetString(11)),
                                 ComboItems = items ?? new List<ItemCombo>(),
                             });
                         }
@@ -427,6 +432,24 @@ namespace Iseller.Pos.Core.Datos
         }
 
         // ── Auxiliares ─────────────────────────────────────────────────────────────
+
+        /// <summary>Lee las tasas personalizadas guardadas como JSON (vacío = las del negocio).</summary>
+        private static Dictionary<string, double> LeerTasas(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return new Dictionary<string, double>();
+            }
+            try
+            {
+                return JsonConvert.DeserializeObject<Dictionary<string, double>>(json)
+                       ?? new Dictionary<string, double>();
+            }
+            catch (Exception)
+            {
+                return new Dictionary<string, double>();
+            }
+        }
 
         /// <summary>Mayúsculas y sin acentos, como la búsqueda del POS web.</summary>
         public static string Normalizar(string texto)

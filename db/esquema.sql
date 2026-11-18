@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS productos (
     es_combo          INTEGER NOT NULL DEFAULT 0,
     activo            INTEGER NOT NULL DEFAULT 1,
     foto              TEXT,
+    tasas_json        TEXT, -- tasas personalizadas del producto: {"usd_bs":...,"usd_cop":...}
     actualizado_en    TEXT
 );
 

@@ -279,6 +279,7 @@ namespace Iseller.Pos.App
                 PrecioCompra = producto.PrecioCompra,
                 Porcentaje = producto.Porcentaje,
                 Mayor = producto.Mayor,
+                Tasas = producto.Tasas,
             };
         }
 

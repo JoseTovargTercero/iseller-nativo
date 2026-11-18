@@ -63,6 +63,7 @@ namespace Iseller.Pos.Core.Datos
             // Migraciones aditivas para bases ya creadas (el CREATE TABLE IF NOT EXISTS
             // no agrega columnas nuevas).
             AgregarColumnaSiFalta(conexion, "ventas", "pagos_json", "TEXT");
+            AgregarColumnaSiFalta(conexion, "productos", "tasas_json", "TEXT");
         }
 
         private static void AgregarColumnaSiFalta(SQLiteConnection conexion, string tabla, string columna, string tipo)

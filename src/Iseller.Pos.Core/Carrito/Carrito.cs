@@ -90,6 +90,7 @@ namespace Iseller.Pos.Core.Carrito
                 PrecioCompra = producto.PrecioCompra,
                 Porcentaje = producto.Porcentaje,
                 Mayor = producto.Mayor,
+                Tasas = producto.Tasas,
             });
 
             // Al mayor se vende la paca completa: el costo es el del paquete, igual que el POS web.

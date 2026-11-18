@@ -36,6 +36,57 @@ namespace Iseller.Pos.Tests
             };
         }
 
+        private static PreciosCalculados ConTasasDelProducto(
+            double precioCompra, string origen, bool dolarVisible, System.Collections.Generic.Dictionary<string, double> tasas)
+        {
+            var calculadora = new CalculadoraPrecios(Tasas(dolarVisible, true));
+            var producto = Producto(1, origen, precioCompra, 0, "0");
+            producto.Tasas = tasas;
+            return calculadora.Calcular(producto);
+        }
+
+        [Fact]
+        public void Las_tasas_del_producto_reemplazan_a_las_del_negocio()
+        {
+            var sinTasas = ConTasasDelProducto(10, "v", true, null);
+            var conTasas = ConTasasDelProducto(10, "v", true, new System.Collections.Generic.Dictionary<string, double>
+            {
+                { "usd_bs", 2000 },
+                { "usd_cop", 8000 },
+            });
+
+            // Bs: 10 * 40 = 400  ->  10 * 2000 = 20.000
+            Assert.Equal(400, sinTasas.PrecioVentaBs, 6);
+            Assert.Equal(20000, conTasas.PrecioVentaBs, 6);
+            // Pesos: 10 * 4000 = 40.000  ->  10 * 8000 = 80.000
+            Assert.Equal(40000, sinTasas.PrecioVentaPeso, 6);
+            Assert.Equal(80000, conTasas.PrecioVentaPeso, 6);
+        }
+
+        [Fact]
+        public void Usd_bs_tambien_cambia_el_dolar_visible()
+        {
+            var resultado = ConTasasDelProducto(10, "v", false, new System.Collections.Generic.Dictionary<string, double>
+            {
+                { "usd_bs", 2000 },
+            });
+
+            // Sin precio_dolar_visible el USD sale de los Bs / bcv, y bcv tambien es 2000.
+            Assert.Equal(20000, resultado.PrecioVentaBs, 6);
+            Assert.Equal(10, resultado.PrecioVentaDolar, 6);
+        }
+
+        [Fact]
+        public void Una_tasa_en_cero_se_ignora()
+        {
+            var resultado = ConTasasDelProducto(10, "v", true, new System.Collections.Generic.Dictionary<string, double>
+            {
+                { "usd_bs", 0 },
+            });
+
+            Assert.Equal(400, resultado.PrecioVentaBs, 6);
+        }
+
         private static void Iguales(PreciosCalculados esperado, PreciosCalculados real)
         {
             Assert.Equal(esperado.PrecioVentaDolar, real.PrecioVentaDolar, 6);

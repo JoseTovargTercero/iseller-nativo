@@ -100,6 +100,7 @@ namespace Iseller.Pos.App
                 PrecioCompra = p.PrecioCompra,
                 Porcentaje = p.Porcentaje,
                 Mayor = p.Mayor,
+                Tasas = p.Tasas,
             });
 
             return new ProductoVista

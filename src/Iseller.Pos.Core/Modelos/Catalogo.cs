@@ -23,6 +23,12 @@ namespace Iseller.Pos.Core.Modelos
         public double Stock { get; set; }
         public List<ItemCombo> ComboItems { get; set; }
 
+        /// <summary>
+        /// Tasas personalizadas del producto: usd_bs, usd_cop, cop_bs, bs_cop.
+        /// Vacío = usa las tasas del negocio.
+        /// </summary>
+        public Dictionary<string, double> Tasas { get; set; }
+
         public Producto()
         {
             Origen = "v";
@@ -31,6 +37,7 @@ namespace Iseller.Pos.Core.Modelos
             Nombre = "";
             Foto = "";
             ComboItems = new List<ItemCombo>();
+            Tasas = new Dictionary<string, double>();
         }
     }
 

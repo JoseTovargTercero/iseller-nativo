@@ -74,7 +74,7 @@ namespace Iseller.Pos.App
                 return false;
             }
 
-            var precios = _calculadora.CalcularDesdeDolarVenta(ProductoPrecio(), usd);
+            var precios = _calculadora.CalcularDesdeDolarVenta(ProductoPrecio(), usd, true);
             PreviewDolar.Text = Dinero(precios.PrecioVentaDolar);
             PreviewPeso.Text = precios.PrecioVentaPeso.ToString("N0", Formato) + " Cop";
             PreviewBs.Text = precios.PrecioVentaBs.ToString("N2", Formato) + " Bs";
@@ -89,7 +89,7 @@ namespace Iseller.Pos.App
                 return;
             }
 
-            Precios = _calculadora.CalcularDesdeDolarVenta(ProductoPrecio(), Numero.ADouble(CampoPrecio.Text));
+            Precios = _calculadora.CalcularDesdeDolarVenta(ProductoPrecio(), Numero.ADouble(CampoPrecio.Text), true);
             DialogResult = true;
         }
 
@@ -119,6 +119,7 @@ namespace Iseller.Pos.App
                 PrecioCompra = _producto.PrecioCompra,
                 Porcentaje = _producto.Porcentaje,
                 Mayor = _producto.Mayor,
+                Tasas = _producto.Tasas,
             };
         }
 

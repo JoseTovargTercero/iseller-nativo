@@ -241,6 +241,7 @@ namespace Iseller.Pos.Core.Api
                         EsCombo = p.EsCombo,
                         Foto = p.Foto ?? "",
                         Stock = p.Stock,
+                        Tasas = p.Tasas ?? new Dictionary<string, double>(),
                     };
                     foreach (var item in p.ComboItems ?? new List<ItemComboDto>())
                     {
@@ -593,6 +594,7 @@ namespace Iseller.Pos.Core.Api
             [JsonProperty("es_combo")] public int EsCombo { get; set; }
             [JsonProperty("foto")] public string Foto { get; set; }
             [JsonProperty("stock")] public double Stock { get; set; }
+            [JsonProperty("tasas")] public Dictionary<string, double> Tasas { get; set; }
             [JsonProperty("combo_items")] public List<ItemComboDto> ComboItems { get; set; }
         }
 
