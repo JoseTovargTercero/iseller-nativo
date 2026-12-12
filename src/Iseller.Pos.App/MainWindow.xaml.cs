@@ -1106,13 +1106,7 @@ namespace Iseller.Pos.App
             _ultimoCodigo = codigo;
             _bloqueoEscaneo = DateTime.Now.AddSeconds(2);
 
-            if (!_sesion.PuedeBuscarCodigoBarras)
-            {
-                Aviso("Tienes una limitación: no puedes buscar productos con código de barras. " +
-                      "Busca por nombre los productos sin código.");
-                return;
-            }
-
+            // Escanear siempre se permite: el permiso solo limita la búsqueda escrita.
             var producto = _catalogo.BuscarPorCodigo(codigo, FiltroBusqueda);
             if (producto == null)
             {

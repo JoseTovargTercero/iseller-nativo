@@ -65,7 +65,8 @@ namespace Iseller.Pos.App
             if (!_puedeCodigoBarras)
             {
                 AvisoBusqueda.Visibility = Visibility.Visible;
-                CampoBusqueda.ToolTip = "Buscar producto sin código de barras";
+                CampoBusqueda.ToolTip = "Buscar por nombre (los que tienen código se escanean)";
+                TextoAyudaVacio.Text = "Los productos con código de barras se agregan con el lector.";
             }
 
             TablaResultados.ItemsSource = _resultados;
@@ -131,7 +132,7 @@ namespace Iseller.Pos.App
 
             if (!_puedeCodigoBarras)
             {
-                TextoEstado.Text = "No puedes buscar productos con código de barras. Busca por nombre.";
+                TextoEstado.Text = "Este producto tiene código de barras: agrégalo con el lector o busca por nombre los que no tienen código.";
                 return;
             }
 
@@ -169,11 +170,7 @@ namespace Iseller.Pos.App
         /// <summary>Código escaneado con el foco fuera del buscador: se escribe y espera el Enter.</summary>
         private void CodigoLeido(string codigo)
         {
-            if (!_puedeCodigoBarras)
-            {
-                TextoEstado.Text = "Tienes una limitación: no puedes buscar productos con código de barras.";
-                return;
-            }
+            // El lector siempre puede agregar: el permiso solo limita la búsqueda escrita.
             // Los lectores baratos disparan dos veces: el segundo disparo se ignora.
             if (codigo == _ultimoEscaneo && DateTime.Now < _bloqueoEscaneo)
             {

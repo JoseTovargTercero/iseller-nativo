@@ -68,7 +68,7 @@
             <Border x:Name="AvisoBusqueda" Visibility="Collapsed" Margin="0,8,0,0" Padding="10,8"
                     CornerRadius="8" Background="#14F5B45B" BorderBrush="#59F5B45B" BorderThickness="1">
                 <TextBlock Foreground="#F5B45B" TextWrapping="Wrap"
-                           Text="Tienes una limitación para buscar productos: solo se muestran los que no tienen código de barras. La búsqueda por código de barras está deshabilitada." />
+                           Text="Solo se muestran los productos sin código de barras. Los que tienen código se agregan escaneándolos con el lector." />
             </Border>
         </StackPanel>
 
@@ -167,7 +167,7 @@
                 <StackPanel x:Name="MensajeVacio" VerticalAlignment="Center" HorizontalAlignment="Center">
                     <TextBlock Text="Escribe el nombre o escanea un código" FontSize="16"
                                FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock Text="Con Enter se agrega el código exacto al carrito."
+                    <TextBlock x:Name="TextoAyudaVacio" Text="Con Enter se agrega el código exacto al carrito."
                                Style="{StaticResource MutedText}" Margin="0,8,0,0" HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
