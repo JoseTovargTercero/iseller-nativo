@@ -38,6 +38,10 @@ namespace Iseller.Pos.App
         private readonly Dictionary<int, PreciosCalculados> _preciosEspeciales =
             new Dictionary<int, PreciosCalculados>();
 
+        private DateTime _ultimoCambio = DateTime.MinValue;
+        private int _largoAnterior;
+        private int _caracteresRafaga;
+
         // Antiduplicado del lector: tras un escaneo se ignora el mismo código durante 2 s.
         private readonly DispatcherTimer _relojEscaneo = new DispatcherTimer
         {
@@ -110,6 +114,27 @@ namespace Iseller.Pos.App
 
         private void CampoBusqueda_TextChanged(object sender, TextChangedEventArgs e)
         {
+            // Un lector escribe el código en una ráfaga (< 90 ms entre teclas); una
+            // persona tarda más. Se usa para dejar pasar el escaneo aunque el foco
+            // esté en el campo y el usuario no tenga permiso de búsqueda escrita.
+            int largo = CampoBusqueda.Text.Length;
+            int delta = largo - _largoAnterior;
+            _largoAnterior = largo;
+            if (delta > 0)
+            {
+                bool rapido = (DateTime.Now - _ultimoCambio).TotalMilliseconds <= 90;
+                if (delta > 2)
+                {
+                    // Pegado de golpe (Ctrl+V): no cuenta como escaneo.
+                    _caracteresRafaga = 0;
+                }
+                else
+                {
+                    _caracteresRafaga = rapido ? _caracteresRafaga + delta : delta;
+                }
+            }
+            _ultimoCambio = DateTime.Now;
+
             Buscar(CampoBusqueda.Text);
         }
 
@@ -130,7 +155,7 @@ namespace Iseller.Pos.App
             e.Handled = true;
             string termino = CampoBusqueda.Text.Trim();
 
-            if (!_puedeCodigoBarras)
+            if (!_puedeCodigoBarras && !PareceEscaneo(termino))
             {
                 TextoEstado.Text = "Este producto tiene código de barras: agrégalo con el lector o busca por nombre los que no tienen código.";
                 return;
@@ -168,6 +193,12 @@ namespace Iseller.Pos.App
         }
 
         /// <summary>Código escaneado con el foco fuera del buscador: se escribe y espera el Enter.</summary>
+        /// <summary>Casi todos los caracteres llegaron seguidos: es un lector, no escritura.</summary>
+        private bool PareceEscaneo(string termino)
+        {
+            return _caracteresRafaga >= Math.Max(6, (termino ?? "").Length - 1);
+        }
+
         private void CodigoLeido(string codigo)
         {
             // El lector siempre puede agregar: el permiso solo limita la búsqueda escrita.
