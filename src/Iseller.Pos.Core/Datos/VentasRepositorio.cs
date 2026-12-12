@@ -119,6 +119,23 @@ namespace Iseller.Pos.Core.Datos
             }
         }
 
+        /// <summary>Rechazo de negocio del servidor (ej. sin stock): no se vuelve a intentar.</summary>
+        public void MarcarRechazada(string idPedido, string error)
+        {
+            using (var conexion = BasePos.Abrir(_ruta))
+            using (var cmd = conexion.CreateCommand())
+            {
+                cmd.CommandText =
+                    "UPDATE ventas SET estado = @nuevo, ultimo_error = @error " +
+                    "WHERE id_pedido = @id AND estado = @estado";
+                cmd.Parameters.AddWithValue("@nuevo", EstadoVenta.Rechazada);
+                cmd.Parameters.AddWithValue("@error", (object)error ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@id", idPedido);
+                cmd.Parameters.AddWithValue("@estado", EstadoVenta.Pendiente);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
         /// <summary>Fallo al enviar: sigue pendiente, con el motivo y un intento más.</summary>
         public void RegistrarFallo(string idPedido, string error)
         {

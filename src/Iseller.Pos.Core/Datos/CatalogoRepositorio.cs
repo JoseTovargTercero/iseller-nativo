@@ -100,6 +100,10 @@ namespace Iseller.Pos.Core.Datos
 
                 GuardarTasas(conexion, tx, tasas);
 
+                // El snapshot trae el stock real; encima se re-descuentan las ventas
+                // locales que todavía no llegaron al servidor.
+                AplicarPendientes(conexion, tx);
+
                 SetMeta(conexion, tx, "catalogo_version", version ?? "");
                 SetMeta(conexion, tx, "catalogo_servidor_en", servidorEn.ToString("o"));
                 SetMeta(conexion, tx, "sucursal_id", sucursalId.ToString(CultureInfo.InvariantCulture));
@@ -107,6 +111,7 @@ namespace Iseller.Pos.Core.Datos
                 SetMeta(conexion, tx, "config_bs_ticket", configuracion.BsTicket.ToString(CultureInfo.InvariantCulture));
                 SetMeta(conexion, tx, "config_cortes_caja", configuracion.CortesCaja.ToString(CultureInfo.InvariantCulture));
                 SetMeta(conexion, tx, "config_registro_clientes", configuracion.RegistroClientes.ToString(CultureInfo.InvariantCulture));
+                SetMeta(conexion, tx, "config_limitar_venta_sin_stock", configuracion.LimitarVentaSinStock.ToString(CultureInfo.InvariantCulture));
 
                 tx.Commit();
             }
@@ -170,6 +175,117 @@ namespace Iseller.Pos.Core.Datos
 
         // ── Lectura ────────────────────────────────────────────────────────────────
 
+        /// <summary>Descuenta el stock local de una venta (o lo repone con -1) sin tocar el servidor.</summary>
+        public void AplicarVenta(Venta venta, int signo)
+        {
+            if (venta == null || signo == 0)
+            {
+                return;
+            }
+            using (var conexion = BasePos.Abrir(_ruta))
+            using (var tx = conexion.BeginTransaction())
+            {
+                AplicarItems(conexion, tx, venta.ProductosJson, signo);
+                tx.Commit();
+            }
+        }
+
+        /// <summary>
+        /// Reemplaza el stock con lo que dice el servidor y vuelve a descontar las ventas
+        /// locales que todavía no se enviaron (el snapshot no las incluye).
+        /// </summary>
+        public void ActualizarStock(IEnumerable<KeyValuePair<int, double>> valores, string version)
+        {
+            using (var conexion = BasePos.Abrir(_ruta))
+            using (var tx = conexion.BeginTransaction())
+            {
+                if (valores != null)
+                {
+                    foreach (var par in valores)
+                    {
+                        using (var cmd = conexion.CreateCommand())
+                        {
+                            cmd.Transaction = tx;
+                            cmd.CommandText = "UPDATE stock SET cantidad = @cantidad WHERE producto_id = @id";
+                            cmd.Parameters.AddWithValue("@cantidad", par.Value);
+                            cmd.Parameters.AddWithValue("@id", par.Key);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+
+                AplicarPendientes(conexion, tx);
+                SetMeta(conexion, tx, "stock_version", version ?? "");
+                tx.Commit();
+            }
+        }
+
+        /// <summary>Re-aplica las ventas pendientes después de reemplazar el stock.</summary>
+        private static void AplicarPendientes(SQLiteConnection conexion, SQLiteTransaction tx)
+        {
+            using (var cmd = conexion.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = "SELECT productos_json FROM ventas WHERE estado = @estado";
+                cmd.Parameters.AddWithValue("@estado", EstadoVenta.Pendiente);
+                using (var lector = cmd.ExecuteReader())
+                {
+                    var pendientes = new List<string>();
+                    while (lector.Read())
+                    {
+                        pendientes.Add(lector.IsDBNull(0) ? "" : lector.GetString(0));
+                    }
+                    lector.Close();
+
+                    foreach (var json in pendientes)
+                    {
+                        AplicarItems(conexion, tx, json, 1);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Descuenta cada línea: detal = qty, al mayor = qty por paca.</summary>
+        private static void AplicarItems(SQLiteConnection conexion, SQLiteTransaction tx, string productosJson, int signo)
+        {
+            var items = LeerItems(productosJson);
+            foreach (var item in items)
+            {
+                double cantidad = item.Qty * (item.Mayor == "1" ? Math.Max(1, item.CantidadPaca) : 1);
+                if (cantidad <= 0)
+                {
+                    continue;
+                }
+
+                using (var cmd = conexion.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    // shortcut: los combos descuentan su propia fila (el servidor descuenta los hijos);
+                    // el siguiente refresco de stock lo corrige.
+                    cmd.CommandText = "UPDATE stock SET cantidad = cantidad - @cantidad WHERE producto_id = @id";
+                    cmd.Parameters.AddWithValue("@cantidad", signo * cantidad);
+                    cmd.Parameters.AddWithValue("@id", item.Id);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static List<ItemCarrito> LeerItems(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return new List<ItemCarrito>();
+            }
+            try
+            {
+                return JsonConvert.DeserializeObject<List<ItemCarrito>>(json) ?? new List<ItemCarrito>();
+            }
+            catch (Exception)
+            {
+                return new List<ItemCarrito>();
+            }
+        }
+
         public string Version()
         {
             return Meta("catalogo_version") ?? "";
@@ -194,6 +310,7 @@ namespace Iseller.Pos.Core.Datos
                 BsTicket = Entero("config_bs_ticket"),
                 CortesCaja = Entero("config_cortes_caja"),
                 RegistroClientes = Entero("config_registro_clientes"),
+                LimitarVentaSinStock = Entero("config_limitar_venta_sin_stock"),
             };
         }
 

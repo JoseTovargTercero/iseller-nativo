@@ -30,6 +30,7 @@ namespace Iseller.Pos.App
         private readonly CalculadoraPrecios _calculadora;
         private readonly Action<Producto, double, PreciosCalculados?> _alAgregar;
         private readonly FiltroCatalogo _filtro;
+        private readonly bool _puedeCodigoBarras;
         private readonly bool _cerrarAlAgregar;
         private readonly ObservableCollection<ProductoVista> _resultados = new ObservableCollection<ProductoVista>();
 
@@ -48,7 +49,8 @@ namespace Iseller.Pos.App
 
         public VentanaBusqueda(CatalogoRepositorio catalogo, ImagenCache imagenes,
                                CalculadoraPrecios calculadora, Action<Producto, double, PreciosCalculados?> alAgregar,
-                               FiltroCatalogo filtro = FiltroCatalogo.Todos, string codigoInicial = null)
+                               FiltroCatalogo filtro = FiltroCatalogo.Todos, string codigoInicial = null,
+                               bool puedeCodigoBarras = true)
         {
             InitializeComponent();
 
@@ -57,7 +59,14 @@ namespace Iseller.Pos.App
             _calculadora = calculadora;
             _alAgregar = alAgregar;
             _filtro = filtro;
+            _puedeCodigoBarras = puedeCodigoBarras;
             _cerrarAlAgregar = !string.IsNullOrWhiteSpace(codigoInicial);
+
+            if (!_puedeCodigoBarras)
+            {
+                AvisoBusqueda.Visibility = Visibility.Visible;
+                CampoBusqueda.ToolTip = "Buscar producto sin código de barras";
+            }
 
             TablaResultados.ItemsSource = _resultados;
             new LectorBarras(this, CodigoLeido);
@@ -120,6 +129,12 @@ namespace Iseller.Pos.App
             e.Handled = true;
             string termino = CampoBusqueda.Text.Trim();
 
+            if (!_puedeCodigoBarras)
+            {
+                TextoEstado.Text = "No puedes buscar productos con código de barras. Busca por nombre.";
+                return;
+            }
+
             // Enter = lectura de código de barras: si coincide exacto, entra al carrito.
             var porCodigo = _catalogo.BuscarPorCodigo(termino, _filtro);
             if (porCodigo != null)
@@ -154,6 +169,11 @@ namespace Iseller.Pos.App
         /// <summary>Código escaneado con el foco fuera del buscador: se escribe y espera el Enter.</summary>
         private void CodigoLeido(string codigo)
         {
+            if (!_puedeCodigoBarras)
+            {
+                TextoEstado.Text = "Tienes una limitación: no puedes buscar productos con código de barras.";
+                return;
+            }
             // Los lectores baratos disparan dos veces: el segundo disparo se ignora.
             if (codigo == _ultimoEscaneo && DateTime.Now < _bloqueoEscaneo)
             {
@@ -301,6 +321,13 @@ namespace Iseller.Pos.App
             }
 
             var productos = _catalogo.Buscar(limpio, Maximo, _filtro);
+            if (!_puedeCodigoBarras)
+            {
+                // Sin permiso: solo productos sin código de barras real.
+                productos = productos
+                    .Where(p => !Core.Utilidades.Barras.EsReal(p.CodigoBarras))
+                    .ToList();
+            }
             Mostrar(productos);
             TextoResultados.Text = productos.Count + " resultado(s)";
         }

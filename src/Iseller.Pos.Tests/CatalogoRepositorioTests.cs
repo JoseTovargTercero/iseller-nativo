@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Iseller.Pos.Core.Datos;
 using Iseller.Pos.Core.Modelos;
 using Xunit;
@@ -127,6 +128,49 @@ namespace Iseller.Pos.Tests
             Assert.Contains(todos, p => p.Id == 3);
             Assert.Single(mayor);
             Assert.Equal(3, mayor[0].Id);
+        }
+
+        [Fact]
+        public void El_stock_local_descuenta_ventas_y_reaplica_pendientes()
+        {
+            var repo = new CatalogoRepositorio(_ruta);
+            Guardar(repo, new DateTimeOffset(2026, 11, 18, 10, 0, 0, TimeSpan.FromHours(-4)));
+
+            var ventas = new VentasRepositorio(_ruta);
+            var items = new List<ItemCarrito>
+            {
+                new ItemCarrito { Id = 1, Name = "Jabon de bano", Qty = 2, Mayor = "0", CantidadPaca = 1 },
+            };
+            var venta = new Venta
+            {
+                IdPedido = "uuid-stock",
+                FechaLocal = DateTimeOffset.Now,
+                CreadaEn = DateTimeOffset.Now,
+                Estado = EstadoVenta.Pendiente,
+                UsuarioId = 22,
+                UsuarioNombre = "Caja",
+                ProductosJson = Newtonsoft.Json.JsonConvert.SerializeObject(items),
+            };
+            ventas.Guardar(venta);
+
+            Assert.Equal(24, StockDe(repo, 1));
+
+            repo.AplicarVenta(venta, 1);
+            Assert.Equal(22, StockDe(repo, 1));
+
+            // Llega un snapshot con 10 (otra caja vendio): se re-aplica la venta pendiente.
+            repo.ActualizarStock(new[] { new KeyValuePair<int, double>(1, 10) }, "v2");
+            Assert.Equal(8, StockDe(repo, 1));
+
+            // Ya enviada: el snapshot siguiente la incluye y no se vuelve a descontar.
+            ventas.MarcarEnviada("uuid-stock", DateTimeOffset.Now);
+            repo.ActualizarStock(new[] { new KeyValuePair<int, double>(1, 10) }, "v3");
+            Assert.Equal(10, StockDe(repo, 1));
+        }
+
+        private static double StockDe(CatalogoRepositorio repo, int id)
+        {
+            return repo.Productos().First(p => p.Id == id).Stock;
         }
 
         [Fact]

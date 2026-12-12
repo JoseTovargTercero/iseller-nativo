@@ -211,6 +211,32 @@ namespace Iseller.Pos.App
             {
                 await EnviarPendientesAsync();
             }
+
+            if (enLinea)
+            {
+                // Refresco barato: ve lo que vendieron las otras cajas.
+                await RefrescarStockAsync();
+            }
+        }
+
+        /// <summary>Pide el stock de la sucursal y lo aplica sobre las ventas locales sin enviar.</summary>
+        private async Task RefrescarStockAsync()
+        {
+            try
+            {
+                using (var api = new PosApiClient(_config.ApiBaseUrl, _config.ApiKey))
+                {
+                    var stock = await api.DescargarStockAsync(_sesion.Token);
+                    if (stock.Ok && stock.Stock != null && stock.Stock.Count > 0)
+                    {
+                        _catalogo.ActualizarStock(stock.Stock, stock.Version);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Sin conexión: se reintenta en el siguiente ciclo.
+            }
         }
 
         // ── Catálogo ───────────────────────────────────────────────────────────────
@@ -393,7 +419,8 @@ namespace Iseller.Pos.App
                 return;
             }
 
-            var ventana = new VentanaBusqueda(_catalogo, _imagenes, _calculadora, Agregar, FiltroBusqueda, codigo)
+            var ventana = new VentanaBusqueda(_catalogo, _imagenes, _calculadora, Agregar, FiltroBusqueda, codigo,
+                                              _sesion.PuedeBuscarCodigoBarras)
             {
                 Owner = this,
             };
@@ -635,6 +662,16 @@ namespace Iseller.Pos.App
                 MessageBox.Show(this, "No se pudo guardar la venta: " + ex.Message, "Error",
                                 MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
+            }
+
+            // El stock local baja al instante; el refresco lo reconcilia con el servidor.
+            try
+            {
+                _catalogo.AplicarVenta(venta, 1);
+            }
+            catch (Exception)
+            {
+                // Si falla, el próximo refresco de stock lo corrige.
             }
 
             _carrito.Vaciar();
@@ -1000,6 +1037,13 @@ namespace Iseller.Pos.App
             _ultimoCodigo = codigo;
             _bloqueoEscaneo = DateTime.Now.AddSeconds(2);
 
+            if (!_sesion.PuedeBuscarCodigoBarras)
+            {
+                Aviso("Tienes una limitación: no puedes buscar productos con código de barras. " +
+                      "Busca por nombre los productos sin código.");
+                return;
+            }
+
             var producto = _catalogo.BuscarPorCodigo(codigo, FiltroBusqueda);
             if (producto == null)
             {
@@ -1087,6 +1131,8 @@ namespace Iseller.Pos.App
             try
             {
                 _ventasRepo.Eliminar(venta.IdPedido);
+                // Se devuelve al stock local lo que la venta había descontado.
+                _catalogo.AplicarVenta(venta, -1);
             }
             catch (Exception ex)
             {
@@ -1203,6 +1249,7 @@ namespace Iseller.Pos.App
                     int errores = 0;
                     int cajaOk = 0;
                     int cajaErr = 0;
+                    var rechazadas = new List<string>();
 
                     // Cada cajero guarda su propio token: las ventas y las cajas se envían con el
                     // del cajero que las hizo (puede haber más de uno por día en el mismo POS).
@@ -1240,6 +1287,18 @@ namespace Iseller.Pos.App
                                 _ventasRepo.MarcarEnviada(r.IdPedido, DateTimeOffset.Now);
                                 enviadas++;
                             }
+                            else if (r.Codigo == "sin_stock")
+                            {
+                                // Rechazo de negocio: no se reintenta y se devuelve el stock local.
+                                _ventasRepo.MarcarRechazada(r.IdPedido, r.Error);
+                                var venta = grupo.FirstOrDefault(v => v.IdPedido == r.IdPedido);
+                                if (venta != null)
+                                {
+                                    try { _catalogo.AplicarVenta(venta, -1); } catch (Exception) { }
+                                }
+                                rechazadas.Add(r.Error ?? "Sin stock en el servidor.");
+                                errores++;
+                            }
                             else
                             {
                                 _ventasRepo.RegistrarFallo(r.IdPedido, r.Error);
@@ -1276,6 +1335,21 @@ namespace Iseller.Pos.App
                     Conexion(true, "En línea");
                     RefrescarPendientes();
                     RefrescarEnviados();
+
+                    if (rechazadas.Count > 0)
+                    {
+                        MessageBox.Show(this,
+                            "El servidor rechazó " + rechazadas.Count + " venta(s) por falta de stock.\n" +
+                            "Quedan marcadas como rechazadas y no se reintentarán:\n\n" +
+                            string.Join("\n", rechazadas),
+                            "Ventas rechazadas", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+
+                    if (enviadas > 0)
+                    {
+                        // Otras cajas pudieron vender entre tanto: se refresca el stock.
+                        await RefrescarStockAsync();
+                    }
 
                     int totalOk = enviadas + cajaOk;
                     int totalError = errores + cajaErr;

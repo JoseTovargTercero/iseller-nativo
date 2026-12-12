@@ -54,6 +54,7 @@ namespace Iseller.Pos.Core.Modelos
         public int BsTicket { get; set; }
         public int CortesCaja { get; set; }
         public int RegistroClientes { get; set; }
+        public int LimitarVentaSinStock { get; set; }
     }
 
     public sealed class Tasas

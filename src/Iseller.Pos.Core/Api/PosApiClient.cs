@@ -48,6 +48,23 @@ namespace Iseller.Pos.Core.Api
         public int OrdenId { get; set; }
         public bool Duplicada { get; set; }
         public string Error { get; set; }
+
+        /// <summary>"sin_stock" cuando el servidor rechaza por existencia.</summary>
+        public string Codigo { get; set; }
+    }
+
+    /// <summary>Stock por producto que devuelve pos_stock.php.</summary>
+    public sealed class ResultadoStock
+    {
+        public bool Ok { get; set; }
+        public string Error { get; set; }
+        public string Version { get; set; }
+        public Dictionary<int, double> Stock { get; set; }
+
+        public ResultadoStock()
+        {
+            Stock = new Dictionary<int, double>();
+        }
     }
 
     public sealed class ResultadoEnvio
@@ -165,6 +182,7 @@ namespace Iseller.Pos.Core.Api
                         SucursalNombre = dto.Sucursal != null ? dto.Sucursal.Nombre : "",
                         Permisos = dto.Permisos ?? new List<int>(),
                         PuedeVenderAlMayor = dto.PuedeMayor,
+                        PuedeBuscarCodigoBarras = dto.PuedeBuscarCodigoBarras ?? true,
                         ExpiraEnSegundos = dto.ExpiraEn,
                         UltimoLoginValidoEn = dto.ServidorEn,
                         Configuracion = new ConfiguracionNegocio
@@ -173,6 +191,7 @@ namespace Iseller.Pos.Core.Api
                             BsTicket = dto.Configuracion != null ? dto.Configuracion.BsTicket : 0,
                             CortesCaja = dto.Configuracion != null ? dto.Configuracion.CortesCaja : 0,
                             RegistroClientes = dto.Configuracion != null ? dto.Configuracion.RegistroClientes : 0,
+                            LimitarVentaSinStock = dto.Configuracion != null ? dto.Configuracion.LimitarVentaSinStock : 0,
                         },
                     };
                 }
@@ -224,6 +243,7 @@ namespace Iseller.Pos.Core.Api
                     BsTicket = dto.Configuracion != null ? dto.Configuracion.BsTicket : 0,
                     CortesCaja = dto.Configuracion != null ? dto.Configuracion.CortesCaja : 0,
                     RegistroClientes = dto.Configuracion != null ? dto.Configuracion.RegistroClientes : 0,
+                    LimitarVentaSinStock = dto.Configuracion != null ? dto.Configuracion.LimitarVentaSinStock : 0,
                 };
 
                 foreach (var p in dto.Productos ?? new List<ProductoDto>())
@@ -265,6 +285,32 @@ namespace Iseller.Pos.Core.Api
                 }
             }
 
+            return resultado;
+        }
+
+        /// <summary>Stock por producto de la sucursal (refresco barato, sin bajar el catálogo).</summary>
+        public async Task<ResultadoStock> DescargarStockAsync(string token)
+        {
+            var resultado = new ResultadoStock();
+            using (var respuesta = await EnviarAsync("pos_stock.php", HttpMethod.Get, null, token))
+            {
+                string texto = await respuesta.Content.ReadAsStringAsync();
+                var dto = Deserializar<StockRespuestaDto>(texto);
+                if (dto == null || !dto.Ok)
+                {
+                    resultado.Error = dto != null && !string.IsNullOrEmpty(dto.Error)
+                        ? dto.Error
+                        : "No se pudo leer el stock";
+                    return resultado;
+                }
+
+                resultado.Ok = true;
+                resultado.Version = dto.Version;
+                foreach (var fila in dto.Stock ?? new List<StockFilaDto>())
+                {
+                    resultado.Stock[fila.Id] = fila.Stock;
+                }
+            }
             return resultado;
         }
 
@@ -353,6 +399,7 @@ namespace Iseller.Pos.Core.Api
                         OrdenId = r.OrdenId,
                         Duplicada = r.Duplicada,
                         Error = r.Error,
+                        Codigo = r.Codigo,
                     });
                 }
             }
@@ -541,6 +588,7 @@ namespace Iseller.Pos.Core.Api
             [JsonProperty("sucursal")] public SucursalDto Sucursal { get; set; }
             [JsonProperty("permisos")] public List<int> Permisos { get; set; }
             [JsonProperty("puede_vender_al_mayor")] public bool PuedeMayor { get; set; }
+            [JsonProperty("puede_buscar_codigo_barras")] public bool? PuedeBuscarCodigoBarras { get; set; }
             [JsonProperty("configuracion")] public ConfiguracionDto Configuracion { get; set; }
             [JsonProperty("servidor_en")] public DateTimeOffset ServidorEn { get; set; }
             [JsonProperty("sucursales")] public List<SucursalDto> Sucursales { get; set; }
@@ -567,6 +615,7 @@ namespace Iseller.Pos.Core.Api
             [JsonProperty("bs_ticket")] public int BsTicket { get; set; }
             [JsonProperty("cortes_caja")] public int CortesCaja { get; set; }
             [JsonProperty("registro_clientes")] public int RegistroClientes { get; set; }
+            [JsonProperty("limitar_venta_sin_stock")] public int LimitarVentaSinStock { get; set; }
         }
 
         private sealed class CatalogoDto
@@ -642,6 +691,20 @@ namespace Iseller.Pos.Core.Api
             [JsonProperty("resultados")] public List<ResultadoDto> Resultados { get; set; }
         }
 
+        private sealed class StockRespuestaDto
+        {
+            [JsonProperty("ok")] public bool Ok { get; set; }
+            [JsonProperty("error")] public string Error { get; set; }
+            [JsonProperty("version")] public string Version { get; set; }
+            [JsonProperty("stock")] public List<StockFilaDto> Stock { get; set; }
+        }
+
+        private sealed class StockFilaDto
+        {
+            [JsonProperty("id")] public int Id { get; set; }
+            [JsonProperty("stock")] public double Stock { get; set; }
+        }
+
         private sealed class ResultadoDto
         {
             [JsonProperty("id_pedido")] public string IdPedido { get; set; }
@@ -649,6 +712,7 @@ namespace Iseller.Pos.Core.Api
             [JsonProperty("orden_id")] public int OrdenId { get; set; }
             [JsonProperty("duplicada")] public bool Duplicada { get; set; }
             [JsonProperty("error")] public string Error { get; set; }
+            [JsonProperty("codigo")] public string Codigo { get; set; }
         }
 
         private sealed class CajaRespuestaDto

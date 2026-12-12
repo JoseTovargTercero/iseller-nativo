@@ -65,6 +65,11 @@
             <TextBox x:Name="CampoBusqueda" Padding="14,11" FontSize="16"
                      TextChanged="CampoBusqueda_TextChanged"
                      KeyDown="CampoBusqueda_KeyDown" />
+            <Border x:Name="AvisoBusqueda" Visibility="Collapsed" Margin="0,8,0,0" Padding="10,8"
+                    CornerRadius="8" Background="#14F5B45B" BorderBrush="#59F5B45B" BorderThickness="1">
+                <TextBlock Foreground="#F5B45B" TextWrapping="Wrap"
+                           Text="Tienes una limitación para buscar productos: solo se muestran los que no tienen código de barras. La búsqueda por código de barras está deshabilitada." />
+            </Border>
         </StackPanel>
 
         <!-- Resultados -->

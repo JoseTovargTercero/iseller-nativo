@@ -8,5 +8,8 @@ namespace Iseller.Pos.Core.Modelos
         public const string Pendiente = "pendiente";
         public const string Enviada = "enviada";
         public const string Error = "error";
+
+        /// <summary>El servidor la rechazó por un motivo de negocio (ej. sin stock): no se reintenta.</summary>
+        public const string Rechazada = "rechazada";
     }
 }

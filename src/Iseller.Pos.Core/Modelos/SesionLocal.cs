@@ -20,6 +20,9 @@ namespace Iseller.Pos.Core.Modelos
         /// <summary>Modo del buscador: true = solo productos al mayor; false = solo al detal.</summary>
         public bool ModoMayor { get; set; }
 
+        /// <summary>El servidor dice si el usuario puede buscar por código de barras (permiso del web).</summary>
+        public bool PuedeBuscarCodigoBarras { get; set; }
+
         public ConfiguracionNegocio Configuracion { get; set; }
 
         /// <summary>Vencimiento del token en el servidor (segundos que informó el login).</summary>
@@ -38,6 +41,7 @@ namespace Iseller.Pos.Core.Modelos
             Permisos = new List<int>();
             Configuracion = new ConfiguracionNegocio();
             ModoMayor = false;
+            PuedeBuscarCodigoBarras = true;
             Nombre = "";
             Usuario = "";
             SucursalNombre = "";
