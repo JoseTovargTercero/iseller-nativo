@@ -432,13 +432,16 @@ namespace Iseller.Pos.App
             if (disponible <= 0)
             {
                 Aviso("Este producto no tiene stock disponible para vender.");
+                Toast.Mostrar("Este producto no tiene stock disponible para vender.", true);
                 return false;
             }
 
             double enCarrito = _carrito.Items.Where(i => i.Id == producto.Id).Sum(i => i.Qty);
             if (enCarrito + cantidad > disponible + 0.0001)
             {
-                Aviso("No hay stock suficiente. Disponible: " + disponible.ToString("0.###", Formato) + ".");
+                string mensaje = "No hay stock suficiente. Disponible: " + disponible.ToString("0.###", Formato) + ".";
+                Aviso(mensaje);
+                Toast.Mostrar(mensaje, true);
                 return false;
             }
             return true;
