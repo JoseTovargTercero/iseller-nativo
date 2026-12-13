@@ -107,7 +107,10 @@ namespace Iseller.Pos.App
             {
                 Id = p.Id,
                 Nombre = p.EsCombo == 1 ? p.Nombre + "  [Combo]" : p.Nombre,
-                Stock = p.Stock,
+                // Al mayor el stock se muestra en pacas: se vende con las unidades del base.
+                Stock = p.Mayor == "1"
+                    ? Math.Floor(p.Stock / Math.Max(1, p.CantidadUnidades) + 0.0000001)
+                    : p.Stock,
                 EsCombo = p.EsCombo == 1,
                 Modelo = p,
                 Foto = p.Foto,

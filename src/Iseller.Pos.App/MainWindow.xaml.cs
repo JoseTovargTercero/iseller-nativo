@@ -383,26 +383,27 @@ namespace Iseller.Pos.App
             Agregar(producto, cantidad, null);
         }
 
-        private void Agregar(Producto producto, double cantidad, PreciosCalculados? preciosEspeciales)
+        private bool Agregar(Producto producto, double cantidad, PreciosCalculados? preciosEspeciales)
         {
             if (producto == null || _calculadora == null)
             {
                 Aviso("Sincroniza el catálogo antes de vender.");
-                return;
+                return false;
             }
             if (cantidad <= 0)
             {
                 Aviso("La cantidad debe ser mayor a cero.");
-                return;
+                return false;
             }
             if (!PuedeAgregar(producto, cantidad))
             {
-                return;
+                return false;
             }
 
             _carrito.Agregar(producto, _calculadora, cantidad, preciosEspeciales);
             PersistirCarrito();
             RefrescarCarrito();
+            return true;
         }
 
         /// <summary>Unidades que se pueden vender (pacas si es al mayor).</summary>
@@ -450,7 +451,7 @@ namespace Iseller.Pos.App
         /// <summary>Busca el producto del carrito para validar el stock al sumar.</summary>
         private Producto ProductoDelCarrito(int id)
         {
-            return _catalogo.Productos(false).FirstOrDefault(p => p.Id == id);
+            return _catalogo.Productos(true).FirstOrDefault(p => p.Id == id);
         }
 
         /// <summary>Búsqueda modal, igual que el POS web: se ve el nombre completo y se agrega.</summary>

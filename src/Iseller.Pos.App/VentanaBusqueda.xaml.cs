@@ -28,7 +28,7 @@ namespace Iseller.Pos.App
         private readonly CatalogoRepositorio _catalogo;
         private readonly ImagenCache _imagenes;
         private readonly CalculadoraPrecios _calculadora;
-        private readonly Action<Producto, double, PreciosCalculados?> _alAgregar;
+        private readonly Func<Producto, double, PreciosCalculados?, bool> _alAgregar;
         private readonly FiltroCatalogo _filtro;
         private readonly bool _puedeCodigoBarras;
         private readonly bool _cerrarAlAgregar;
@@ -52,7 +52,7 @@ namespace Iseller.Pos.App
         private DateTime _bloqueoEscaneo = DateTime.MinValue;
 
         public VentanaBusqueda(CatalogoRepositorio catalogo, ImagenCache imagenes,
-                               CalculadoraPrecios calculadora, Action<Producto, double, PreciosCalculados?> alAgregar,
+                               CalculadoraPrecios calculadora, Func<Producto, double, PreciosCalculados?, bool> alAgregar,
                                FiltroCatalogo filtro = FiltroCatalogo.Todos, string codigoInicial = null,
                                bool puedeCodigoBarras = true)
         {
@@ -272,10 +272,7 @@ namespace Iseller.Pos.App
                 preciosEspeciales = precioEspecial;
             }
 
-            if (_alAgregar != null)
-            {
-                _alAgregar(producto, cantidad, preciosEspeciales);
-            }
+            bool agregado = _alAgregar == null || _alAgregar(producto, cantidad, preciosEspeciales);
 
             // El precio especial es temporal: se descarta al agregar o al buscar de nuevo.
             _preciosEspeciales.Remove(producto.Id);
@@ -283,6 +280,12 @@ namespace Iseller.Pos.App
             if (_cerrarAlAgregar)
             {
                 Close();
+                return;
+            }
+
+            if (!agregado)
+            {
+                // No se agregó (sin stock, tasa vencida...): el motivo ya lo mostró el aviso.
                 return;
             }
 
