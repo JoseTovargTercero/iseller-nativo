@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Iseller.Pos.Core.Carrito;
 using Iseller.Pos.Core.Modelos;
 
 namespace Iseller.Pos.Core.Impresion
@@ -76,7 +77,9 @@ namespace Iseller.Pos.Core.Impresion
                 lineas.Add(new LineaTicket(Ajustar("Cliente: " + (venta.ClienteCedula ?? "") + " " + (venta.ClienteNombre ?? ""), ancho)));
             }
 
-            lineas.Add(new LineaTicket("Pago: " + NombreMetodo(venta.MetodoPago)));
+            // Un crédito viaja con metodo_pago "0" (como el POS web): no es descuento.
+            string metodo = venta.Despacho == Despacho.Credito ? "Credito" : NombreMetodo(venta.MetodoPago);
+            lineas.Add(new LineaTicket("Pago: " + metodo));
             lineas.Add(new LineaTicket(Ajustar(venta.UsuarioNombre ?? "", ancho)));
             lineas.Add(new LineaTicket(new string('-', ancho)));
             lineas.Add(new LineaTicket("GRACIAS POR SU COMPRA!", true));

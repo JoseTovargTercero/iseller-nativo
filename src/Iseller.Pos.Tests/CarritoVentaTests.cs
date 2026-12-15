@@ -593,6 +593,18 @@ namespace Iseller.Pos.Tests
         }
 
         [Fact]
+        public void Una_venta_a_credito_no_se_imprime_como_descuento()
+        {
+            var venta = VentaDePrueba("0");
+            venta.Despacho = Despacho.Credito;
+
+            string texto = string.Join("\n", TicketEscPos.Componer(venta, "X", new OpcionesImpresion()).Select(l => l.Texto));
+
+            Assert.Contains("Pago: Credito", texto);
+            Assert.DoesNotContain("Descuento", texto);
+        }
+
+        [Fact]
         public void Translitera_acentos_a_ascii()
         {
             var venta = VentaDePrueba();
